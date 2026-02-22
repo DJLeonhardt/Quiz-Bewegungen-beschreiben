@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Quiz: Bewegung differenziert</title>
+
+<style>
+body{
+  font-family: Arial, sans-serif;
+  background:#f4f8ff;
+  margin:0;
+  padding:10px;
+  max-width:900px;
+  margin:auto;
+}
+h1,h2{text-align:center;color:#003366;}
+.frage{
+  background:white;
+  padding:15px;
+  margin:15px 0;
+  border-radius:12px;
+  box-shadow:0 2px 6px rgba(0,0,0,0.15);
+}
+label{
+  display:block;
+  background:#eef4ff;
+  padding:8px;
+  margin:6px 0;
+  border-radius:8px;
+}
+button{
+  width:100%;
+  padding:12px;
+  margin:10px 0;
+  font-size:1rem;
+  background:#0059b3;
+  color:white;
+  border:none;
+  border-radius:8px;
+}
+button:hover{background:#004080;}
+input[type="number"]{
+  padding:8px;
+  width:100%;
+  font-size:1rem;
+  margin-top:8px;
+}
+#timer{font-size:1.2rem;text-align:center;font-weight:bold;}
+.feedback{margin-top:8px;font-weight:bold;}
+.levelBtn{
+  font-size:1.2rem;
+}
+</style>
+</head>
+
+<body>
+
+<div id="startscreen">
+<h1>Quiz: Bewegung in der Physik</h1>
+<h2>Wähle dein Niveau</h2>
+<button class="levelBtn" onclick="startQuiz('leicht')">Leicht</button>
+<button class="levelBtn" onclick="startQuiz('mittel')">Mittel</button>
+<button class="levelBtn" onclick="startQuiz('schwer')">Schwer</button>
+</div>
+
+<div id="quizscreen" style="display:none;">
+<h1 id="title"></h1>
+<div id="timer">Zeit: 20:00</div>
+<div id="quiz"></div>
+
+<h2 id="ergebnis"></h2>
+<h2 id="note"></h2>
+<h2 id="highscore"></h2>
+
+<div style="text-align:center;">
+<p><b>Name oder Kürzel:</b></p>
+<input id="name" placeholder="z. B. Max M." style="padding:8px;width:80%;">
+<br><br>
+<button onclick="downloadCSV()">Ergebnis herunterladen</button>
+<button onclick="location.reload()">Zurück zur Auswahl</button>
+</div>
+</div>
+
+<script>
+
+let timeLeft, timer, score, answered, questions;
+
+const quizData = {
+
+leicht: [
+{t:"mc",q:"Einheit der Zeit?",a:["Meter","Sekunde","Newton","Kilogramm"],r:[1],e:"Zeit wird in Sekunden gemessen."},
+{t:"mc",q:"Einheit der Strecke?",a:["Meter","Sekunde","Watt","Liter"],r:[0],e:"Strecke wird in Metern gemessen."},
+{t:"mc",q:"Formel für Geschwindigkeit?",a:["v=s/t","v=t/s","v=s+t","v=s·t"],r:[0],e:"Geschwindigkeit = Strecke / Zeit."},
+{t:"num",q:"100 m in 10 s → v = ?",r:10,e:"100/10=10 m/s"},
+{t:"num",q:"50 km in 1 h → v = ?",r:50,e:"50 km/h"},
+{t:"num",q:"20 m/s für 5 s → Strecke?",r:100,e:"20·5=100 m"},
+{t:"mc",q:"Tempo bedeutet ...?",a:["Masse","Geschwindigkeit","Kraft","Zeit"],r:[1],e:"Tempo ist Geschwindigkeit."},
+{t:"num",q:"200 m in 20 s → v = ?",r:10,e:"200/20=10 m/s"},
+{t:"num",q:"10 m/s für 10 s → s = ?",r:100,e:"10·10=100 m"},
+{t:"num",q:"300 m in 30 s → v = ?",r:10,e:"300/30=10 m/s"},
+{t:"num",q:"5 m/s für 4 s → s = ?",r:20,e:"5·4=20 m"},
+{t:"num",q:"400 m in 20 s → v = ?",r:20,e:"400/20=20 m/s"},
+{t:"num",q:"60 km in 2 h → v = ?",r:30,e:"60/2=30 km/h"}
+],
+
+mittel: [
+{t:"num",q:"72 km/h in m/s?",r:20,e:"72 ÷ 3,6 = 20"},
+{t:"num",q:"36 km/h in m/s?",r:10,e:"36 ÷ 3,6 = 10"},
+{t:"num",q:"15 m/s in km/h?",r:54,e:"15·3,6=54"},
+{t:"num",q:"Ein Auto fährt 150 km in 3 h. v=?",r:50,e:"150/3=50"},
+{t:"num",q:"Ein Zug fährt 25 m/s für 8 s. s=?",r:200,e:"25·8=200"},
+{t:"num",q:"500 m in 2 min (120 s). v=?",r:4.17,e:"500/120≈4,17"},
+{t:"num",q:"Ein Läufer 5 m/s für 200 m. t=?",r:40,e:"200/5=40"},
+{t:"num",q:"90 km in 1,5 h. v=?",r:60,e:"90/1,5=60"},
+{t:"num",q:"10 m/s für 2 min (120 s). s=?",r:1200,e:"10·120=1200"},
+{t:"num",q:"600 m in 1,5 min (90 s). v=?",r:6.67,e:"600/90≈6,67"},
+{t:"num",q:"120 km/h in m/s?",r:33.33,e:"120÷3,6≈33,33"},
+{t:"num",q:"Ein Fahrrad 8 m/s für 30 s. s=?",r:240,e:"8·30=240"},
+{t:"num",q:"1000 m in 200 s. v=?",r:5,e:"1000/200=5"}
+],
+
+schwer: [
+{t:"num",q:"Ein Auto beschleunigt nicht, fährt 27 m/s für 3 min (180 s). s=?",r:4860,e:"27·180=4860"},
+{t:"num",q:"Ein Zug fährt 250 km in 2,5 h. v=?",r:100,e:"250/2,5=100"},
+{t:"num",q:"Ein Flugzeug 800 km/h für 45 min (0,75 h). s=?",r:600,e:"800·0,75=600"},
+{t:"num",q:"Ein Läufer läuft 400 m in 52 s. v=?",r:7.69,e:"400/52≈7,69"},
+{t:"num",q:"Ein Auto fährt 33,33 m/s. Wie viel km/h?",r:120,e:"33,33·3,6≈120"},
+{t:"num",q:"1500 m in 4 min (240 s). v=?",r:6.25,e:"1500/240=6,25"},
+{t:"num",q:"Ein Bus 90 km/h für 20 min (0,333 h). s=?",r:30,e:"90·0,333≈30"},
+{t:"num",q:"Ein Radfahrer 12 m/s für 15 min (900 s). s=?",r:10800,e:"12·900=10800"},
+{t:"num",q:"Ein Zug 300 km in 1 h 30 min (1,5 h). v=?",r:200,e:"300/1,5=200"},
+{t:"num",q:"5000 m in 12 min (720 s). v=?",r:6.94,e:"5000/720≈6,94"},
+{t:"num",q:"Ein Auto 20 m/s. Zeit für 5 km (5000 m)?",r:250,e:"5000/20=250 s"},
+{t:"num",q:"Ein Flugzeug 250 m/s. Wie viel km/h?",r:900,e:"250·3,6=900"},
+{t:"num",q:"Ein Schiff 45 km/h. Strecke in 2,5 h?",r:112.5,e:"45·2,5=112,5"}
+]
+
+};
+
+function startQuiz(level){
+document.getElementById("startscreen").style.display="none";
+document.getElementById("quizscreen").style.display="block";
+document.getElementById("title").innerText="Niveau: "+level.toUpperCase();
+
+questions=quizData[level];
+score=0;
+answered=[];
+timeLeft=1200;
+
+timer=setInterval(()=>{
+let m=Math.floor(timeLeft/60);
+let s=timeLeft%60;
+document.getElementById("timer").innerText=`Zeit: ${m}:${s.toString().padStart(2,"0")}`;
+timeLeft--;
+if(timeLeft<0)clearInterval(timer);
+},1000);
+
+const quiz=document.getElementById("quiz");
+quiz.innerHTML="";
+
+questions.forEach((f,i)=>{
+const d=document.createElement("div");
+d.className="frage";
+d.innerHTML=`<p><b>${i+1}. ${f.q}</b></p>`;
+
+if(f.t==="mc"){
+f.a.forEach((x,j)=>{
+d.innerHTML+=`<label><input type="radio" name="q${i}" value="${j}"> ${x}</label>`;
+});
+}
+
+if(f.t==="num"){
+d.innerHTML+=`<input type="number" step="any" id="q${i}">`;
+}
+
+d.innerHTML+=`<button onclick="check(${i})">Antwort prüfen</button>
+<div class="feedback" id="f${i}"></div>`;
+
+quiz.appendChild(d);
+});
+}
+
+function check(i){
+if(answered[i])return;
+const f=questions[i];
+let ok=false;
+
+if(f.t==="mc"){
+const sel=[...document.querySelectorAll(`input[name="q${i}"]:checked`)].map(x=>+x.value);
+ok = sel.length===f.r.length && sel.every(v=>f.r.includes(v));
+}
+
+if(f.t==="num"){
+const val=parseFloat(document.getElementById("q"+i).value);
+ok = Math.abs(val - f.r) < 0.2;
+}
+
+document.getElementById("f"+i).innerText=
+ok?"✔ Richtig: "+f.e:"✘ Falsch: "+f.e;
+
+if(ok)score++;
+answered[i]=true;
+
+const p=Math.round(score/questions.length*100);
+document.getElementById("ergebnis").innerText=`Punkte: ${score}/${questions.length} (${p}%)`;
+document.getElementById("note").innerText="Note: "+(p>=90?"1":p>=75?"2":p>=60?"3":p>=45?"4":"5/6");
+document.getElementById("highscore").innerText="Highscore: "+Math.round(score*(timeLeft/60));
+}
+
+function downloadCSV(){
+const n=document.getElementById("name").value;
+if(!n)return alert("Name eingeben");
+const csv=`Name;Punkte\n${n};${score}`;
+const b=new Blob([csv],{type:"text/csv"});
+const a=document.createElement("a");
+a.href=URL.createObjectURL(b);
+a.download="quiz_ergebnis.csv";
+a.click();
+}
+
+</script>
+</body>
+</html>
